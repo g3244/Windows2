@@ -1,0 +1,1859 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NovOS — Desktop Environment</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-font-smoothing:antialiased;}
+:root{
+--accent:#6C63FF;--accent2:#a78bfa;--bg-dark:#0f0f13;--bg-mid:#17171f;--bg-light:#1e1e2a;
+--glass:rgba(255,255,255,0.06);--glass2:rgba(255,255,255,0.1);--glass3:rgba(255,255,255,0.04);
+--border:rgba(255,255,255,0.12);--border2:rgba(255,255,255,0.2);
+--text:#e8e8f0;--text2:#9090a8;--text3:#5a5a72;
+--red:#ff5f57;--yellow:#febc2e;--green:#28c840;
+--win-min:640px;--win-min-h:400px;
+--wallpaper:linear-gradient(135deg,#0f0f1e 0%,#1a0a2e 25%,#0d1a2e 50%,#0a1a0d 75%,#1a0f0f 100%);
+--font:'Segoe UI',system-ui,sans-serif;
+}
+body{font-family:var(--font);background:var(--bg-dark);color:var(--text);overflow:hidden;height:100vh;width:100vw;user-select:none;}
+.hidden{display:none!important;}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);}
+
+/* ═══ BOOT SCREEN ═══ */
+#boot{position:fixed;inset:0;background:#000;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity 0.8s;}
+#boot .logo-ring{width:80px;height:80px;border:3px solid transparent;border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite;margin-bottom:20px;}
+#boot .brand{font-size:32px;font-weight:300;letter-spacing:8px;color:#fff;opacity:0.9;margin-bottom:8px;}
+#boot .sub{font-size:12px;color:#666;letter-spacing:3px;}
+#boot .progress-bar{width:200px;height:2px;background:#222;border-radius:1px;margin-top:40px;overflow:hidden;}
+#boot .progress-fill{height:100%;background:var(--accent);width:0%;transition:width 0.3s ease;border-radius:1px;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* ═══ LOCK SCREEN ═══ */
+#lock{position:fixed;inset:0;z-index:9000;background:var(--wallpaper);display:flex;flex-direction:column;align-items:center;justify-content:center;backdrop-filter:blur(0px);transition:opacity 0.5s;}
+#lock .lock-time{font-size:88px;font-weight:100;color:#fff;line-height:1;letter-spacing:-4px;}
+#lock .lock-date{font-size:18px;color:rgba(255,255,255,0.7);margin-bottom:60px;font-weight:300;}
+#lock .lock-input-wrap{display:flex;flex-direction:column;align-items:center;gap:12px;}
+#lock .lock-avatar{width:72px;height:72px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:28px;margin-bottom:8px;border:3px solid rgba(255,255,255,0.2);}
+#lock .lock-user{font-size:16px;color:#fff;margin-bottom:16px;}
+#lock input[type=password]{background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.3);border-radius:24px;padding:10px 20px;color:#fff;font-size:15px;text-align:center;outline:none;width:220px;backdrop-filter:blur(10px);}
+#lock input[type=password]::placeholder{color:rgba(255,255,255,0.4);}
+#lock .lock-hint{font-size:12px;color:rgba(255,255,255,0.4);margin-top:6px;}
+#lock .lock-btn{background:var(--accent);border:none;border-radius:20px;padding:8px 24px;color:#fff;font-size:14px;cursor:pointer;margin-top:8px;transition:all 0.2s;}
+#lock .lock-btn:hover{background:var(--accent2);transform:scale(1.04);}
+#lock .no-pw-hint{position:absolute;bottom:40px;font-size:13px;color:rgba(255,255,255,0.5);cursor:pointer;}
+#lock .no-pw-hint:hover{color:#fff;}
+
+/* ═══ DESKTOP ═══ */
+#desktop{position:fixed;inset:0;bottom:52px;background:var(--wallpaper);overflow:hidden;transition:background 0.5s;}
+#desktop-icons{position:absolute;top:16px;left:16px;display:flex;flex-direction:column;gap:4px;flex-wrap:wrap;max-height:calc(100vh - 120px);}
+.desk-icon{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 8px;border-radius:10px;cursor:pointer;width:80px;transition:background 0.15s;}
+.desk-icon:hover{background:rgba(255,255,255,0.1);}
+.desk-icon:active{background:rgba(255,255,255,0.15);}
+.desk-icon .icon-img{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;}
+.desk-icon span{font-size:12px;color:#fff;text-align:center;text-shadow:0 1px 4px rgba(0,0,0,0.8);line-height:1.3;}
+
+/* ═══ TASKBAR ═══ */
+#taskbar{position:fixed;bottom:0;left:0;right:0;height:52px;background:rgba(15,15,20,0.85);backdrop-filter:blur(30px);border-top:1px solid var(--border);display:flex;align-items:center;z-index:1000;}
+#taskbar-left{display:flex;align-items:center;padding:0 10px;gap:4px;}
+#taskbar-center{flex:1;display:flex;align-items:center;justify-content:center;gap:4px;}
+#taskbar-right{display:flex;align-items:center;padding:0 10px;gap:8px;}
+.tb-btn{width:40px;height:40px;border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all 0.15s;position:relative;font-size:20px;}
+.tb-btn:hover{background:var(--glass2);}
+.tb-btn.active::after{content:'';position:absolute;bottom:4px;left:50%;transform:translateX(-50%);width:4px;height:4px;border-radius:50%;background:var(--accent);}
+.tb-btn.running::after{content:'';position:absolute;bottom:4px;left:50%;transform:translateX(-50%);width:4px;height:4px;border-radius:50%;background:var(--text2);}
+.tb-btn .icon{width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:16px;}
+.tb-clock{font-size:12px;color:var(--text);text-align:right;line-height:1.5;cursor:default;}
+.tb-sep{width:1px;height:24px;background:var(--border);margin:0 4px;}
+.tb-sys-btn{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px;transition:background 0.15s;}
+.tb-sys-btn:hover{background:var(--glass2);}
+
+/* ═══ START MENU ═══ */
+#start-menu{position:fixed;bottom:60px;left:50%;transform:translateX(-50%) translateY(20px);width:640px;max-height:70vh;background:rgba(20,20,30,0.92);backdrop-filter:blur(40px);border:1px solid var(--border);border-radius:16px;z-index:2000;opacity:0;pointer-events:none;transition:all 0.25s cubic-bezier(0.34,1.56,0.64,1);overflow:hidden;}
+#start-menu.open{opacity:1;pointer-events:all;transform:translateX(-50%) translateY(0);}
+.sm-header{padding:20px 24px 12px;border-bottom:1px solid var(--border);}
+.sm-search{display:flex;align-items:center;gap:10px;background:var(--glass);border:1px solid var(--border);border-radius:10px;padding:8px 14px;}
+.sm-search input{background:none;border:none;outline:none;color:var(--text);font-size:14px;flex:1;}
+.sm-search .search-icon{color:var(--text2);font-size:16px;}
+.sm-body{padding:16px 24px;overflow-y:auto;max-height:400px;}
+.sm-section-title{font-size:12px;color:var(--text2);letter-spacing:0.5px;margin-bottom:12px;text-transform:uppercase;}
+.sm-apps{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:20px;}
+.sm-app{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border-radius:10px;cursor:pointer;transition:background 0.15s;}
+.sm-app:hover{background:var(--glass);}
+.sm-app .app-icon{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px;}
+.sm-app span{font-size:11px;color:var(--text);text-align:center;}
+.sm-footer{display:flex;align-items:center;justify-content:space-between;padding:12px 24px;border-top:1px solid var(--border);}
+.sm-user{display:flex;align-items:center;gap:10px;cursor:pointer;border-radius:8px;padding:6px 10px;transition:background 0.15s;}
+.sm-user:hover{background:var(--glass);}
+.sm-user .avatar{width:32px;height:32px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:14px;}
+.sm-power{display:flex;gap:4px;}
+.sm-power-btn{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:18px;transition:all 0.15s;}
+.sm-power-btn:hover{background:var(--glass2);}
+
+/* ═══ WINDOWS ═══ */
+.window{position:fixed;background:rgba(18,18,28,0.92);backdrop-filter:blur(40px);border:1px solid var(--border);border-radius:14px;overflow:hidden;z-index:500;min-width:320px;min-height:200px;display:flex;flex-direction:column;transform-origin:center center;animation:winOpen 0.22s cubic-bezier(0.34,1.3,0.64,1);}
+@keyframes winOpen{from{opacity:0;transform:scale(0.88);}to{opacity:1;transform:scale(1);}}
+.window.minimized{animation:winMin 0.2s ease forwards;}
+@keyframes winMin{to{opacity:0;transform:scale(0.5) translateY(100px);}}
+.window.closing{animation:winClose 0.18s ease forwards;}
+@keyframes winClose{to{opacity:0;transform:scale(0.88);}}
+.window.maximized{border-radius:0!important;top:0!important;left:0!important;right:0!important;bottom:52px!important;width:100%!important;height:calc(100vh - 52px)!important;}
+.win-titlebar{display:flex;align-items:center;gap:8px;padding:10px 14px;background:rgba(0,0,0,0.2);cursor:move;flex-shrink:0;min-height:44px;}
+.win-controls{display:flex;gap:6px;flex-shrink:0;}
+.win-btn{width:14px;height:14px;border-radius:50%;border:none;cursor:pointer;transition:all 0.15s;display:flex;align-items:center;justify-content:center;font-size:8px;color:transparent;}
+.win-btn:hover{color:rgba(0,0,0,0.8);}
+.win-btn.close{background:var(--red);}
+.win-btn.min{background:var(--yellow);}
+.win-btn.max{background:var(--green);}
+.win-title{font-size:13px;color:var(--text2);font-weight:500;flex:1;text-align:center;}
+.win-body{flex:1;overflow:hidden;display:flex;flex-direction:column;}
+.resize-handle{position:absolute;right:0;bottom:0;width:14px;height:14px;cursor:se-resize;opacity:0.4;}
+.resize-handle::after{content:'';position:absolute;right:4px;bottom:4px;width:6px;height:6px;border-right:2px solid var(--text2);border-bottom:2px solid var(--text2);border-radius:1px;}
+
+/* ═══ CONTEXT MENU ═══ */
+#ctx-menu{position:fixed;background:rgba(20,20,30,0.95);backdrop-filter:blur(20px);border:1px solid var(--border);border-radius:10px;padding:4px;z-index:5000;min-width:180px;animation:ctxOpen 0.1s ease;}
+@keyframes ctxOpen{from{opacity:0;transform:scale(0.92);}to{opacity:1;transform:scale(1);}}
+.ctx-item{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:6px;cursor:pointer;font-size:13px;transition:background 0.1s;}
+.ctx-item:hover{background:var(--glass2);}
+.ctx-item.danger:hover{background:rgba(255,95,87,0.15);color:var(--red);}
+.ctx-sep{height:1px;background:var(--border);margin:4px 0;}
+
+/* ═══ NOTIFICATION ═══ */
+#notifications{position:fixed;top:12px;right:12px;z-index:9500;display:flex;flex-direction:column;gap:8px;pointer-events:none;}
+.notif{background:rgba(20,20,30,0.95);backdrop-filter:blur(20px);border:1px solid var(--border);border-radius:12px;padding:12px 16px;max-width:300px;pointer-events:all;animation:notifIn 0.3s cubic-bezier(0.34,1.3,0.64,1);}
+@keyframes notifIn{from{opacity:0;transform:translateX(120%);}to{opacity:1;transform:translateX(0);}}
+.notif-title{font-size:13px;font-weight:600;color:var(--text);margin-bottom:2px;}
+.notif-body{font-size:12px;color:var(--text2);}
+
+/* ═══ TERMINAL ═══ */
+.terminal-wrap{flex:1;background:#0a0a0f;font-family:'Consolas','Courier New',monospace;font-size:13px;display:flex;flex-direction:column;overflow:hidden;}
+.term-output{flex:1;overflow-y:auto;padding:12px;color:#c0c0d0;line-height:1.7;}
+.term-output .line{margin:0;}
+.term-output .prompt{color:#6c63ff;}
+.term-output .error{color:#ff5f57;}
+.term-output .success{color:#28c840;}
+.term-output .info{color:#6c9fff;}
+.term-input-row{display:flex;align-items:center;padding:8px 12px;border-top:1px solid #1a1a2a;}
+.term-ps{color:#6c63ff;font-family:'Consolas',monospace;font-size:13px;white-space:nowrap;}
+.term-input{flex:1;background:none;border:none;outline:none;color:#c0c0d0;font-family:'Consolas',monospace;font-size:13px;padding:0 8px;}
+
+/* ═══ FILE EXPLORER ═══ */
+.fe-wrap{flex:1;display:flex;overflow:hidden;}
+.fe-sidebar{width:180px;background:rgba(0,0,0,0.2);border-right:1px solid var(--border);padding:8px;overflow-y:auto;flex-shrink:0;}
+.fe-sidebar-item{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:7px;cursor:pointer;font-size:13px;color:var(--text2);transition:all 0.15s;}
+.fe-sidebar-item:hover{background:var(--glass);color:var(--text);}
+.fe-sidebar-item.active{background:rgba(108,99,255,0.2);color:var(--accent2);}
+.fe-main{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+.fe-toolbar{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--border);}
+.fe-nav-btn{width:28px;height:28px;border-radius:6px;background:var(--glass);border:none;color:var(--text2);cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;transition:all 0.15s;}
+.fe-nav-btn:hover{background:var(--glass2);color:var(--text);}
+.fe-path{flex:1;background:var(--glass);border:1px solid var(--border);border-radius:7px;padding:4px 10px;font-size:12px;color:var(--text2);}
+.fe-content{flex:1;overflow-y:auto;padding:12px;}
+.fe-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px;}
+.fe-item{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 8px;border-radius:10px;cursor:pointer;transition:background 0.15s;}
+.fe-item:hover{background:var(--glass);}
+.fe-item.selected{background:rgba(108,99,255,0.2);}
+.fe-item .fi-icon{font-size:32px;line-height:1;}
+.fe-item span{font-size:11px;color:var(--text);text-align:center;word-break:break-word;}
+
+/* ═══ TEXT EDITOR ═══ */
+.editor-wrap{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+.editor-toolbar{display:flex;align-items:center;gap:4px;padding:6px 10px;border-bottom:1px solid var(--border);background:rgba(0,0,0,0.2);}
+.editor-tb-btn{padding:4px 10px;border-radius:6px;background:none;border:1px solid var(--border);color:var(--text2);font-size:12px;cursor:pointer;transition:all 0.15s;}
+.editor-tb-btn:hover{background:var(--glass);color:var(--text);}
+.editor-main{flex:1;display:flex;overflow:hidden;}
+.editor-lines{width:45px;background:rgba(0,0,0,0.3);border-right:1px solid var(--border);overflow:hidden;padding:8px 0;text-align:right;}
+.editor-line-num{font-size:12px;color:var(--text3);font-family:'Consolas',monospace;padding:0 8px;line-height:21px;}
+.editor-textarea{flex:1;background:transparent;border:none;outline:none;color:var(--text);font-family:'Consolas',monospace;font-size:13px;line-height:21px;padding:8px 12px;resize:none;overflow-y:auto;}
+.editor-status{padding:3px 12px;background:rgba(108,99,255,0.3);font-size:11px;color:var(--text2);display:flex;gap:16px;}
+
+/* ═══ BROWSER ═══ */
+.browser-wrap{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+.browser-toolbar{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--border);background:rgba(0,0,0,0.2);}
+.browser-nav-btn{width:28px;height:28px;background:var(--glass);border:none;color:var(--text2);cursor:pointer;border-radius:6px;font-size:14px;display:flex;align-items:center;justify-content:center;transition:all 0.15s;}
+.browser-nav-btn:hover{background:var(--glass2);color:var(--text);}
+.browser-url{flex:1;background:var(--glass);border:1px solid var(--border);border-radius:20px;padding:6px 14px;font-size:13px;color:var(--text);outline:none;transition:border 0.15s;}
+.browser-url:focus{border-color:var(--accent);}
+.browser-content{flex:1;overflow-y:auto;background:#fff;}
+.browser-iframe-wrap{flex:1;position:relative;overflow:hidden;}
+.browser-page{padding:20px;background:#f8f9fa;min-height:100%;font-family:sans-serif;}
+.browser-tab-bar{display:flex;align-items:center;gap:2px;padding:6px 8px 0;background:rgba(0,0,0,0.3);overflow-x:auto;}
+.browser-tab{display:flex;align-items:center;gap:6px;padding:6px 14px;border-radius:8px 8px 0 0;background:var(--glass);font-size:12px;color:var(--text2);cursor:pointer;transition:all 0.15s;white-space:nowrap;max-width:160px;}
+.browser-tab.active{background:rgba(18,18,28,0.92);color:var(--text);}
+.browser-tab .tab-close{width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;transition:background 0.15s;}
+.browser-tab .tab-close:hover{background:rgba(255,95,87,0.3);}
+
+/* ═══ SETTINGS ═══ */
+.settings-wrap{flex:1;display:flex;overflow:hidden;}
+.settings-nav{width:200px;border-right:1px solid var(--border);padding:12px 8px;overflow-y:auto;background:rgba(0,0,0,0.15);}
+.settings-nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:9px;cursor:pointer;font-size:13px;color:var(--text2);transition:all 0.15s;}
+.settings-nav-item:hover{background:var(--glass);color:var(--text);}
+.settings-nav-item.active{background:rgba(108,99,255,0.2);color:var(--accent2);}
+.settings-content{flex:1;overflow-y:auto;padding:24px;}
+.settings-section{margin-bottom:28px;}
+.settings-title{font-size:22px;font-weight:600;color:var(--text);margin-bottom:20px;}
+.settings-group-title{font-size:13px;color:var(--text2);margin-bottom:10px;text-transform:uppercase;letter-spacing:0.5px;}
+.settings-card{background:var(--glass3);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:8px;}
+.settings-row{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--border);}
+.settings-row:last-child{border-bottom:none;}
+.settings-row-label{font-size:14px;color:var(--text);}
+.settings-row-sub{font-size:12px;color:var(--text2);margin-top:2px;}
+.toggle{width:44px;height:24px;background:#333;border-radius:12px;cursor:pointer;position:relative;transition:background 0.25s;flex-shrink:0;}
+.toggle.on{background:var(--accent);}
+.toggle::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform 0.25s;box-shadow:0 1px 4px rgba(0,0,0,0.3);}
+.toggle.on::after{transform:translateX(20px);}
+.settings-select{background:var(--glass);border:1px solid var(--border);border-radius:7px;padding:6px 10px;color:var(--text);font-size:13px;outline:none;}
+.settings-input{background:var(--glass);border:1px solid var(--border);border-radius:7px;padding:6px 10px;color:var(--text);font-size:13px;outline:none;width:200px;}
+.settings-input:focus{border-color:var(--accent);}
+.wallpaper-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px;}
+.wp-option{height:70px;border-radius:10px;cursor:pointer;border:3px solid transparent;transition:all 0.2s;position:relative;}
+.wp-option.selected{border-color:var(--accent);}
+.wp-option::after{content:'✓';position:absolute;bottom:4px;right:4px;background:var(--accent);color:#fff;width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;opacity:0;}
+.wp-option.selected::after{opacity:1;display:flex;}
+
+/* ═══ TASK MANAGER ═══ */
+.tm-wrap{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+.tm-tabs{display:flex;border-bottom:1px solid var(--border);}
+.tm-tab{padding:10px 20px;font-size:13px;color:var(--text2);cursor:pointer;border-bottom:2px solid transparent;transition:all 0.15s;}
+.tm-tab.active{color:var(--accent2);border-bottom-color:var(--accent);}
+.tm-content{flex:1;overflow-y:auto;padding:12px;}
+.tm-table{width:100%;border-collapse:collapse;font-size:13px;}
+.tm-table th{text-align:left;padding:8px 10px;color:var(--text2);font-weight:500;border-bottom:1px solid var(--border);font-size:12px;}
+.tm-table td{padding:8px 10px;border-bottom:1px solid rgba(255,255,255,0.04);color:var(--text);}
+.tm-table tr:hover td{background:var(--glass);}
+.tm-bar{height:6px;border-radius:3px;background:#1e1e2a;overflow:hidden;}
+.tm-bar-fill{height:100%;border-radius:3px;transition:width 0.5s;}
+.tm-end-btn{background:rgba(255,95,87,0.15);border:1px solid rgba(255,95,87,0.3);color:var(--red);padding:3px 10px;border-radius:5px;cursor:pointer;font-size:12px;transition:all 0.15s;}
+.tm-end-btn:hover{background:rgba(255,95,87,0.3);}
+.perf-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.perf-card{background:var(--glass3);border:1px solid var(--border);border-radius:12px;padding:14px;}
+.perf-card h4{font-size:12px;color:var(--text2);margin-bottom:8px;}
+.perf-big{font-size:28px;font-weight:300;color:var(--accent2);}
+.perf-sub{font-size:11px;color:var(--text2);margin-top:4px;}
+.perf-chart{height:60px;margin-top:8px;position:relative;overflow:hidden;}
+.perf-chart canvas{width:100%!important;height:60px!important;}
+
+/* ═══ APP STORE ═══ */
+.store-wrap{flex:1;overflow-y:auto;padding:20px;}
+.store-banner{background:linear-gradient(135deg,#6c63ff,#a78bfa);border-radius:14px;padding:24px;margin-bottom:20px;position:relative;overflow:hidden;}
+.store-banner h2{font-size:22px;font-weight:700;color:#fff;margin-bottom:6px;}
+.store-banner p{font-size:14px;color:rgba(255,255,255,0.8);}
+.store-section{margin-bottom:24px;}
+.store-section h3{font-size:15px;font-weight:600;color:var(--text);margin-bottom:12px;}
+.store-apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;}
+.store-app-card{background:var(--glass3);border:1px solid var(--border);border-radius:12px;padding:14px;cursor:pointer;transition:all 0.2s;}
+.store-app-card:hover{background:var(--glass);border-color:var(--border2);}
+.store-app-card .app-icon{font-size:36px;margin-bottom:10px;}
+.store-app-card h4{font-size:13px;font-weight:600;color:var(--text);margin-bottom:4px;}
+.store-app-card .cat{font-size:11px;color:var(--text2);margin-bottom:10px;}
+.store-app-card .rating{font-size:12px;color:#febc2e;margin-bottom:10px;}
+.install-btn{display:inline-flex;align-items:center;gap:6px;background:var(--accent);border:none;color:#fff;padding:5px 14px;border-radius:20px;font-size:12px;cursor:pointer;transition:all 0.2s;}
+.install-btn:hover{background:var(--accent2);transform:scale(1.04);}
+.install-btn.installed{background:var(--glass);border:1px solid var(--border);color:var(--text2);}
+
+/* ═══ RUN DIALOG ═══ */
+#run-dialog{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(0.9);background:rgba(20,20,30,0.95);backdrop-filter:blur(30px);border:1px solid var(--border);border-radius:14px;padding:20px;width:400px;z-index:6000;opacity:0;pointer-events:none;transition:all 0.2s;}
+#run-dialog.open{opacity:1;pointer-events:all;transform:translate(-50%,-50%) scale(1);}
+#run-dialog h3{font-size:15px;margin-bottom:12px;color:var(--text);}
+#run-dialog input{width:100%;background:var(--glass);border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--text);font-size:13px;outline:none;margin-bottom:12px;}
+#run-dialog input:focus{border-color:var(--accent);}
+.run-btns{display:flex;justify-content:flex-end;gap:8px;}
+.run-btn{padding:7px 18px;border-radius:8px;font-size:13px;cursor:pointer;border:none;transition:all 0.15s;}
+.run-btn.primary{background:var(--accent);color:#fff;}
+.run-btn.primary:hover{background:var(--accent2);}
+.run-btn.secondary{background:var(--glass);border:1px solid var(--border);color:var(--text2);}
+.run-btn.secondary:hover{background:var(--glass2);}
+
+/* ═══ RECYCLE BIN ═══ */
+.rb-wrap{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+.rb-toolbar{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--border);}
+.rb-btn{padding:6px 14px;border-radius:7px;border:1px solid var(--border);background:var(--glass);color:var(--text2);font-size:12px;cursor:pointer;transition:all 0.15s;}
+.rb-btn:hover{background:var(--glass2);color:var(--text);}
+.rb-btn.danger:hover{background:rgba(255,95,87,0.2);border-color:var(--red);color:var(--red);}
+.rb-content{flex:1;overflow-y:auto;padding:12px;}
+.rb-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:var(--text2);gap:10px;font-size:14px;}
+.rb-empty .big-icon{font-size:60px;opacity:0.4;}
+
+/* ═══ OVERLAY ═══ */
+#overlay{position:fixed;inset:0;z-index:1500;display:none;}
+#overlay.active{display:block;}
+
+/* ═══ SHUTDOWN ═══ */
+#shutdown-screen{position:fixed;inset:0;background:#000;z-index:10000;display:none;flex-direction:column;align-items:center;justify-content:center;opacity:0;}
+#shutdown-screen.show{display:flex;}
+#shutdown-screen.visible{opacity:1;transition:opacity 0.5s;}
+#shutdown-screen .sd-icon{font-size:60px;margin-bottom:20px;animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:0.6;}50%{opacity:1;}}
+#shutdown-screen .sd-text{font-size:24px;color:#fff;font-weight:300;letter-spacing:2px;}
+#shutdown-screen .sd-sub{font-size:13px;color:#666;margin-top:8px;}
+#restart-btn-start{position:absolute;bottom:40px;right:40px;background:var(--glass);border:1px solid var(--border);color:var(--text2);padding:8px 16px;border-radius:8px;cursor:pointer;font-size:13px;transition:all 0.15s;}
+#restart-btn-start:hover{background:var(--glass2);color:var(--text);}
+
+/* ═══ SCROLLBARS ═══ */
+::-webkit-scrollbar{width:6px;height:6px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.15);border-radius:3px;}
+::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,0.25);}
+
+/* ═══ LIGHT MODE ═══ */
+body.light-mode{
+--bg-dark:#e8e8f0;--bg-mid:#f0f0f8;--bg-light:#f8f8ff;
+--glass:rgba(0,0,0,0.05);--glass2:rgba(0,0,0,0.08);--glass3:rgba(0,0,0,0.03);
+--border:rgba(0,0,0,0.1);--border2:rgba(0,0,0,0.2);
+--text:#1a1a2e;--text2:#5a5a7a;--text3:#9090aa;
+}
+body.light-mode #taskbar{background:rgba(240,240,248,0.85);}
+body.light-mode .window{background:rgba(245,245,255,0.95);}
+body.light-mode #start-menu{background:rgba(240,240,248,0.95);}
+body.light-mode .terminal-wrap{background:#1a1a2a;}
+body.light-mode .browser-content{background:#fff;}
+
+/* ═══ ANIMATIONS ═══ */
+@keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+.fade-in{animation:fadeIn 0.3s ease;}
+</style>
+</head>
+<body>
+
+<!-- BOOT SCREEN -->
+<div id="boot">
+  <div class="logo-ring"></div>
+  <div class="brand">NOVOS</div>
+  <div class="sub">LOADING SYSTEM</div>
+  <div class="progress-bar"><div class="progress-fill" id="boot-progress"></div></div>
+</div>
+
+<!-- SHUTDOWN SCREEN -->
+<div id="shutdown-screen">
+  <div class="sd-icon">⏻</div>
+  <div class="sd-text" id="shutdown-text">Shutting down…</div>
+  <div class="sd-sub" id="shutdown-sub">Please wait</div>
+</div>
+
+<!-- LOCK SCREEN -->
+<div id="lock">
+  <div class="lock-time" id="lock-time">12:00</div>
+  <div class="lock-date" id="lock-date">Monday, January 1</div>
+  <div class="lock-input-wrap">
+    <div class="lock-avatar">👤</div>
+    <div class="lock-user" id="lock-user">NovOS User</div>
+    <input type="password" id="lock-pw-input" placeholder="Password" autocomplete="off">
+    <button class="lock-btn" onclick="tryUnlock()">Unlock →</button>
+    <div class="lock-hint" id="lock-hint"></div>
+  </div>
+  <div class="no-pw-hint" id="no-pw-hint" onclick="unlockDirect()">Click anywhere to unlock</div>
+</div>
+
+<!-- DESKTOP -->
+<div id="desktop" oncontextmenu="showDesktopCtx(event)">
+  <div id="desktop-icons">
+    <div class="desk-icon" ondblclick="openApp('files')"><div class="icon-img">📁</div><span>Files</span></div>
+    <div class="desk-icon" ondblclick="openApp('browser')"><div class="icon-img">🌐</div><span>Browser</span></div>
+    <div class="desk-icon" ondblclick="openApp('editor')"><div class="icon-img">📝</div><span>Editor</span></div>
+    <div class="desk-icon" ondblclick="openApp('terminal')"><div class="icon-img">💻</div><span>Terminal</span></div>
+    <div class="desk-icon" ondblclick="openApp('recycle')"><div class="icon-img" id="rb-desk-icon">🗑️</div><span>Recycle Bin</span></div>
+    <div class="desk-icon" ondblclick="openApp('settings')"><div class="icon-img">⚙️</div><span>Settings</span></div>
+  </div>
+</div>
+
+<!-- TASKBAR -->
+<div id="taskbar">
+  <div id="taskbar-left">
+    <div class="tb-btn" id="start-btn" onclick="toggleStartMenu()" title="Start">
+      <div class="icon" style="background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-size:14px;">⊞</div>
+    </div>
+  </div>
+  <div id="taskbar-center" id="taskbar-apps"></div>
+  <div id="taskbar-right">
+    <div class="tb-sys-btn" onclick="toggleWifi()" title="Network" id="wifi-btn">📶</div>
+    <div class="tb-sys-btn" onclick="toggleVolume()" title="Volume" id="vol-btn">🔊</div>
+    <div class="tb-sys-btn" onclick="lockScreen()" title="Lock">🔒</div>
+    <div class="tb-sep"></div>
+    <div class="tb-clock" id="clock" onclick="showCalendar()"></div>
+  </div>
+</div>
+
+<!-- START MENU -->
+<div id="start-menu">
+  <div class="sm-header">
+    <div class="sm-search">
+      <span class="search-icon">🔍</span>
+      <input type="text" placeholder="Search apps, files, settings…" id="sm-search-input" oninput="filterStartApps(this.value)">
+    </div>
+  </div>
+  <div class="sm-body">
+    <div class="sm-section-title">Pinned Apps</div>
+    <div class="sm-apps" id="sm-apps-grid"></div>
+    <div class="sm-section-title">Recommended</div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;">
+      <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--glass);border-radius:8px;cursor:pointer;font-size:12px;color:var(--text2);" onclick="openApp('settings');closeStartMenu()">⚙️ Settings</div>
+      <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--glass);border-radius:8px;cursor:pointer;font-size:12px;color:var(--text2);" onclick="openApp('terminal');closeStartMenu()">💻 Terminal</div>
+      <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--glass);border-radius:8px;cursor:pointer;font-size:12px;color:var(--text2);" onclick="showRun();closeStartMenu()">⚡ Run Command</div>
+    </div>
+  </div>
+  <div class="sm-footer">
+    <div class="sm-user">
+      <div class="avatar">👤</div>
+      <div>
+        <div style="font-size:13px;color:var(--text);" id="sm-username">NovOS User</div>
+        <div style="font-size:11px;color:var(--text2);">Administrator</div>
+      </div>
+    </div>
+    <div class="sm-power">
+      <div class="sm-power-btn" title="Lock" onclick="lockScreen();closeStartMenu()">🔒</div>
+      <div class="sm-power-btn" title="Restart" onclick="shutdownOS('restart')">🔄</div>
+      <div class="sm-power-btn" title="Shutdown" onclick="shutdownOS('shutdown')">⏻</div>
+    </div>
+  </div>
+</div>
+
+<!-- RUN DIALOG -->
+<div id="run-dialog">
+  <h3>⚡ Run Command</h3>
+  <input type="text" id="run-input" placeholder="e.g. terminal, browser, settings…" onkeydown="if(event.key==='Enter')runCommand()">
+  <div class="run-btns">
+    <button class="run-btn secondary" onclick="closeRun()">Cancel</button>
+    <button class="run-btn primary" onclick="runCommand()">Run</button>
+  </div>
+</div>
+
+<!-- CONTEXT MENU -->
+<div id="ctx-menu" style="display:none;"></div>
+
+<!-- NOTIFICATIONS -->
+<div id="notifications"></div>
+
+<!-- OVERLAY -->
+<div id="overlay" onclick="closeAllMenus()"></div>
+
+<script>
+// ═══════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════
+const OS = {
+  deviceName: 'NovOS-PC',
+  userName: 'NovOS User',
+  password: '',
+  passwordEnabled: false,
+  darkMode: true,
+  wallpaper: 0,
+  volume: 80,
+  wifi: true,
+  language: 'en',
+  taskbarPosition: 'center',
+  windows: {},
+  zCounter: 500,
+  installedApps: new Set(['files','browser','editor','terminal','recycle','taskman','store','settings']),
+  recycleItems: ['Old Project.zip','Screenshot_2024.png','notes_backup.txt'],
+  fileSystem: {
+    'Home': {type:'folder', children:['Documents','Downloads','Pictures','Music','Videos','Desktop']},
+    'Documents': {type:'folder', children:['report.docx','notes.txt','budget.xlsx']},
+    'Downloads': {type:'folder', children:['setup.exe','archive.zip','readme.md']},
+    'Pictures': {type:'folder', children:['photo1.jpg','photo2.png','wallpaper.jpg']},
+    'Music': {type:'folder', children:['song1.mp3','playlist.m3u']},
+    'Videos': {type:'folder', children:['clip.mp4','movie.mkv']},
+    'Desktop': {type:'folder', children:['shortcut.lnk']},
+    'C: Drive': {type:'drive', children:['Windows','Program Files','Users']},
+    'D: Drive': {type:'drive', children:['Data','Backup']},
+  },
+  currentPath: 'Home',
+  editorContent: '// Welcome to NovOS Editor\n// Start typing your code or notes here\n\nfunction hello() {\n  console.log("Hello, NovOS!");\n}\n\nhello();\n',
+  tmInterval: null,
+  perfHistory: {cpu:[], ram:[], disk:[]},
+  browserHistory: [],
+  browserCurrent: 'novos://home',
+  wifiState: true,
+};
+
+const APPS = [
+  {id:'files',name:'Files',icon:'📁',color:'#2196F3'},
+  {id:'browser',name:'Browser',icon:'🌐',color:'#FF5722'},
+  {id:'editor',name:'Editor',icon:'📝',color:'#4CAF50'},
+  {id:'terminal',name:'Terminal',icon:'💻',color:'#9C27B0'},
+  {id:'taskman',name:'Task Manager',icon:'📊',color:'#FF9800'},
+  {id:'store',name:'App Store',icon:'🛒',color:'#00BCD4'},
+  {id:'settings',name:'Settings',icon:'⚙️',color:'#607D8B'},
+  {id:'recycle',name:'Recycle Bin',icon:'🗑️',color:'#795548'},
+];
+
+const STORE_APPS = [
+  {id:'sa1',name:'Spotify',icon:'🎵',cat:'Music',rating:'★★★★★',price:'Free'},
+  {id:'sa2',name:'VLC Player',icon:'🎬',cat:'Video',rating:'★★★★☆',price:'Free'},
+  {id:'sa3',name:'GIMP',icon:'🎨',cat:'Graphics',rating:'★★★★☆',price:'Free'},
+  {id:'sa4',name:'Discord',icon:'💬',cat:'Communication',rating:'★★★★★',price:'Free'},
+  {id:'sa5',name:'OBS Studio',icon:'📹',cat:'Recording',rating:'★★★★★',price:'Free'},
+  {id:'sa6',name:'7-Zip',icon:'📦',cat:'Utilities',rating:'★★★★★',price:'Free'},
+  {id:'sa7',name:'LibreOffice',icon:'📄',cat:'Office',rating:'★★★★☆',price:'Free'},
+  {id:'sa8',name:'Blender',icon:'🎲',cat:'3D Design',rating:'★★★★★',price:'Free'},
+  {id:'sa9',name:'Audacity',icon:'🎙️',cat:'Audio',rating:'★★★★☆',price:'Free'},
+  {id:'sa10',name:'KeePass',icon:'🔐',cat:'Security',rating:'★★★★★',price:'Free'},
+  {id:'sa11',name:'Inkscape',icon:'✏️',cat:'Graphics',rating:'★★★★☆',price:'Free'},
+  {id:'sa12',name:'Handbrake',icon:'🎥',cat:'Video',rating:'★★★★☆',price:'Free'},
+];
+
+const WALLPAPERS = [
+  'linear-gradient(135deg,#0f0f1e 0%,#1a0a2e 25%,#0d1a2e 50%,#0a1a0d 75%,#1a0f0f 100%)',
+  'linear-gradient(135deg,#0a0a0a 0%,#1a1a1a 50%,#0a0a0a 100%)',
+  'linear-gradient(135deg,#001a33 0%,#003366 40%,#0066cc 100%)',
+  'linear-gradient(135deg,#1a0a00 0%,#3d1a00 40%,#6b3000 100%)',
+  'linear-gradient(135deg,#0a1a00 0%,#1a3d00 40%,#2d6b00 100%)',
+  'linear-gradient(135deg,#1a001a 0%,#3d003d 40%,#6b006b 100%)',
+  'linear-gradient(135deg,#00001a 0%,#00003d 40%,#00006b 100%)',
+  'radial-gradient(ellipse at 20% 50%,#1a0a2e,#0d1a2e,#0a0a12)',
+];
+
+// ═══════════════════════════════════════════
+// BOOT
+// ═══════════════════════════════════════════
+function boot() {
+  let p = 0;
+  const fill = document.getElementById('boot-progress');
+  const interval = setInterval(() => {
+    p += Math.random() * 15 + 5;
+    if (p >= 100) { p = 100; clearInterval(interval); setTimeout(showLock, 400); }
+    fill.style.width = p + '%';
+  }, 200);
+}
+
+function showLock() {
+  document.getElementById('boot').style.opacity = '0';
+  setTimeout(() => { document.getElementById('boot').classList.add('hidden'); }, 800);
+  updateLockClock();
+  if (!OS.passwordEnabled) {
+    document.getElementById('lock-pw-input').classList.add('hidden');
+    document.getElementById('lock-hint').textContent = '';
+  }
+}
+
+function tryUnlock() {
+  if (!OS.passwordEnabled || document.getElementById('lock-pw-input').value === OS.password) {
+    unlockDirect();
+  } else {
+    document.getElementById('lock-hint').textContent = '❌ Wrong password';
+    document.getElementById('lock-pw-input').value = '';
+    setTimeout(()=>{document.getElementById('lock-hint').textContent='';},2000);
+  }
+}
+
+function unlockDirect() {
+  if (OS.passwordEnabled && document.getElementById('no-pw-hint').style.display !== 'none') return;
+  document.getElementById('lock').style.opacity = '0';
+  setTimeout(() => { document.getElementById('lock').classList.add('hidden'); startDesktop(); }, 500);
+}
+
+document.getElementById('lock').addEventListener('click', function(e) {
+  if (!OS.passwordEnabled && e.target === this) unlockDirect();
+});
+
+function lockScreen() {
+  closeAllMenus();
+  document.getElementById('lock').classList.remove('hidden');
+  document.getElementById('lock').style.opacity = '1';
+  document.getElementById('lock-pw-input').value = '';
+  document.getElementById('lock-hint').textContent = '';
+  if (OS.passwordEnabled) {
+    document.getElementById('lock-pw-input').classList.remove('hidden');
+    document.getElementById('no-pw-hint').style.display = 'none';
+  } else {
+    document.getElementById('lock-pw-input').classList.add('hidden');
+    document.getElementById('no-pw-hint').style.display = 'block';
+  }
+}
+
+function startDesktop() {
+  startClock();
+  buildTaskbar();
+  buildStartMenu();
+  notify('NovOS', 'Welcome back! System ready.');
+}
+
+// ═══════════════════════════════════════════
+// CLOCK
+// ═══════════════════════════════════════════
+function startClock() {
+  updateClock();
+  setInterval(updateClock, 1000);
+  setInterval(updateLockClock, 1000);
+}
+
+function updateClock() {
+  const now = new Date();
+  const h = now.getHours().toString().padStart(2,'0');
+  const m = now.getMinutes().toString().padStart(2,'0');
+  const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  document.getElementById('clock').innerHTML = `${h}:${m}<br><span style="font-size:10px;color:var(--text2)">${days[now.getDay()]} ${months[now.getMonth()]} ${now.getDate()}</span>`;
+}
+
+function updateLockClock() {
+  const now = new Date();
+  const h = now.getHours().toString().padStart(2,'0');
+  const m = now.getMinutes().toString().padStart(2,'0');
+  const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  document.getElementById('lock-time').textContent = `${h}:${m}`;
+  document.getElementById('lock-date').textContent = `${days[now.getDay()]}, ${months[now.getMonth()]} ${now.getDate()}`;
+}
+
+// ═══════════════════════════════════════════
+// TASKBAR & START MENU
+// ═══════════════════════════════════════════
+function buildTaskbar() {
+  const center = document.getElementById('taskbar-center');
+  center.innerHTML = '';
+  APPS.forEach(app => {
+    const btn = document.createElement('div');
+    btn.className = 'tb-btn';
+    btn.id = 'tb-' + app.id;
+    btn.title = app.name;
+    btn.innerHTML = `<div class="icon" style="background:${app.color}22;">${app.icon}</div>`;
+    btn.onclick = () => { toggleAppWindow(app.id); };
+    center.appendChild(btn);
+  });
+}
+
+function buildStartMenu() {
+  const grid = document.getElementById('sm-apps-grid');
+  grid.innerHTML = '';
+  APPS.forEach(app => {
+    const div = document.createElement('div');
+    div.className = 'sm-app';
+    div.innerHTML = `<div class="app-icon" style="background:${app.color}22;">${app.icon}</div><span>${app.name}</span>`;
+    div.onclick = () => { openApp(app.id); closeStartMenu(); };
+    grid.appendChild(div);
+  });
+  document.getElementById('sm-username').textContent = OS.userName;
+  document.getElementById('lock-user').textContent = OS.userName;
+}
+
+function filterStartApps(q) {
+  const items = document.querySelectorAll('.sm-app');
+  q = q.toLowerCase();
+  items.forEach(item => {
+    const name = item.querySelector('span').textContent.toLowerCase();
+    item.style.display = name.includes(q) ? '' : 'none';
+  });
+}
+
+function toggleStartMenu() {
+  const menu = document.getElementById('start-menu');
+  const overlay = document.getElementById('overlay');
+  if (menu.classList.contains('open')) {
+    closeStartMenu();
+  } else {
+    menu.classList.add('open');
+    overlay.classList.add('active');
+    document.getElementById('sm-search-input').focus();
+  }
+}
+
+function closeStartMenu() {
+  document.getElementById('start-menu').classList.remove('open');
+  document.getElementById('overlay').classList.remove('active');
+}
+
+function closeAllMenus() {
+  closeStartMenu();
+  closeRun();
+  document.getElementById('ctx-menu').style.display = 'none';
+}
+
+// ═══════════════════════════════════════════
+// WINDOWS MANAGEMENT
+// ═══════════════════════════════════════════
+function openApp(id, title, content) {
+  if (OS.windows[id]) {
+    focusWindow(id);
+    const win = document.getElementById('win-' + id);
+    if (win && win.classList.contains('minimized')) restoreWindow(id);
+    return;
+  }
+  createWindow(id, title, content);
+  updateTaskbarBtn(id, true);
+}
+
+function toggleAppWindow(id) {
+  if (OS.windows[id]) {
+    const win = document.getElementById('win-' + id);
+    if (win && win.style.visibility === 'hidden') {
+      win.style.visibility = 'visible';
+      win.style.opacity = '1';
+      win.style.transform = '';
+      focusWindow(id);
+    } else {
+      minimizeWindow(id);
+    }
+  } else {
+    openApp(id);
+  }
+}
+
+function createWindow(id, title, contentHTML) {
+  const app = APPS.find(a => a.id === id) || {name: title || id, icon: '🪟', color: '#666'};
+  const win = document.createElement('div');
+  win.className = 'window';
+  win.id = 'win-' + id;
+  OS.zCounter++;
+  win.style.cssText = `z-index:${OS.zCounter};width:720px;height:520px;top:${60 + Math.random()*80}px;left:${80 + Math.random()*200}px;`;
+  win.innerHTML = `
+    <div class="win-titlebar" id="tb-drag-${id}">
+      <div class="win-controls">
+        <div class="win-btn close" onclick="closeWindow('${id}')" title="Close">✕</div>
+        <div class="win-btn min" onclick="minimizeWindow('${id}')" title="Minimize">−</div>
+        <div class="win-btn max" onclick="toggleMaximize('${id}')" title="Maximize">+</div>
+      </div>
+      <div class="win-title">${app.icon} ${app.name}</div>
+      <div style="width:50px;"></div>
+    </div>
+    <div class="win-body" id="wb-${id}">${buildAppContent(id)}</div>
+    <div class="resize-handle" id="rh-${id}"></div>
+  `;
+  document.body.appendChild(win);
+  OS.windows[id] = { maximized: false, prevSize: {} };
+  makeDraggable(win, document.getElementById('tb-drag-'+id));
+  makeResizable(win, document.getElementById('rh-'+id));
+  win.addEventListener('mousedown', () => focusWindow(id));
+  initApp(id);
+}
+
+function buildAppContent(id) {
+  switch(id) {
+    case 'terminal': return buildTerminal();
+    case 'files': return buildFileExplorer();
+    case 'editor': return buildEditor();
+    case 'browser': return buildBrowser();
+    case 'settings': return buildSettings();
+    case 'taskman': return buildTaskManager();
+    case 'store': return buildAppStore();
+    case 'recycle': return buildRecycleBin();
+    default: return `<div style="display:flex;align-items:center;justify-content:center;height:100%;font-size:14px;color:var(--text2);">App content coming soon</div>`;
+  }
+}
+
+function focusWindow(id) {
+  OS.zCounter++;
+  const win = document.getElementById('win-' + id);
+  if (win) win.style.zIndex = OS.zCounter;
+  Object.keys(OS.windows).forEach(wid => {
+    const btn = document.getElementById('tb-' + wid);
+    if (btn) btn.classList.toggle('active', wid === id);
+  });
+}
+
+function closeWindow(id) {
+  const win = document.getElementById('win-' + id);
+  if (!win) return;
+  win.classList.add('closing');
+  setTimeout(() => { win.remove(); delete OS.windows[id]; updateTaskbarBtn(id, false); if (id === 'taskman' && OS.tmInterval) clearInterval(OS.tmInterval); }, 180);
+}
+
+function minimizeWindow(id) {
+  const win = document.getElementById('win-' + id);
+  if (!win) return;
+  win.style.transition = 'opacity 0.2s, transform 0.2s';
+  win.style.opacity = '0';
+  win.style.transform = 'scale(0.85) translateY(20px)';
+  setTimeout(() => { win.style.visibility = 'hidden'; }, 200);
+  const btn = document.getElementById('tb-' + id);
+  if (btn) btn.classList.remove('active');
+}
+
+function restoreWindow(id) {
+  const win = document.getElementById('win-' + id);
+  if (!win) return;
+  win.style.visibility = 'visible';
+  win.style.transition = 'opacity 0.2s, transform 0.2s';
+  win.style.opacity = '1';
+  win.style.transform = '';
+  focusWindow(id);
+}
+
+function toggleMaximize(id) {
+  const win = document.getElementById('win-' + id);
+  if (!win) return;
+  const state = OS.windows[id];
+  if (state.maximized) {
+    win.classList.remove('maximized');
+    win.style.cssText = `z-index:${win.style.zIndex};width:${state.prevSize.w};height:${state.prevSize.h};top:${state.prevSize.t};left:${state.prevSize.l};transition:all 0.25s cubic-bezier(0.4,0,0.2,1);`;
+    state.maximized = false;
+  } else {
+    state.prevSize = { w: win.style.width, h: win.style.height, t: win.style.top, l: win.style.left };
+    win.classList.add('maximized');
+    win.style.transition = 'all 0.25s cubic-bezier(0.4,0,0.2,1)';
+    state.maximized = true;
+  }
+  setTimeout(() => { win.style.transition = ''; }, 260);
+}
+
+function updateTaskbarBtn(id, running) {
+  const btn = document.getElementById('tb-' + id);
+  if (!btn) return;
+  if (running) btn.classList.add('running'); else { btn.classList.remove('running'); btn.classList.remove('active'); }
+}
+
+function makeDraggable(win, handle) {
+  let ox=0,oy=0,sx=0,sy=0,dragging=false;
+  handle.addEventListener('mousedown', e => {
+    if (e.button !== 0) return;
+    if (OS.windows[win.id.replace('win-','')]?.maximized) return;
+    dragging = true;
+    sx = e.clientX - win.offsetLeft;
+    sy = e.clientY - win.offsetTop;
+    document.addEventListener('mousemove', drag);
+    document.addEventListener('mouseup', stop);
+  });
+  function drag(e) {
+    if (!dragging) return;
+    let nx = e.clientX - sx;
+    let ny = e.clientY - sy;
+    nx = Math.max(0, Math.min(window.innerWidth - win.offsetWidth, nx));
+    ny = Math.max(0, Math.min(window.innerHeight - 52 - win.offsetHeight, ny));
+    win.style.left = nx + 'px';
+    win.style.top = ny + 'px';
+  }
+  function stop() { dragging = false; document.removeEventListener('mousemove', drag); document.removeEventListener('mouseup', stop); }
+  handle.addEventListener('dblclick', () => toggleMaximize(win.id.replace('win-','')));
+}
+
+function makeResizable(win, handle) {
+  let resizing=false, sx=0,sy=0,sw=0,sh=0;
+  handle.addEventListener('mousedown', e => {
+    e.stopPropagation();
+    resizing=true; sx=e.clientX; sy=e.clientY;
+    sw=win.offsetWidth; sh=win.offsetHeight;
+    document.addEventListener('mousemove', resize);
+    document.addEventListener('mouseup', stop);
+  });
+  function resize(e) {
+    if (!resizing) return;
+    const nw = Math.max(400, sw + e.clientX - sx);
+    const nh = Math.max(280, sh + e.clientY - sy);
+    win.style.width = nw + 'px';
+    win.style.height = nh + 'px';
+  }
+  function stop() { resizing=false; document.removeEventListener('mousemove',resize); document.removeEventListener('mouseup',stop); }
+}
+
+// ═══════════════════════════════════════════
+// TERMINAL
+// ═══════════════════════════════════════════
+function buildTerminal() {
+  return `<div class="terminal-wrap">
+    <div class="term-output" id="term-out">
+      <div class="line info">NovOS Terminal v1.0 — Type 'help' for commands</div>
+      <div class="line info">────────────────────────────────────</div>
+    </div>
+    <div class="term-input-row">
+      <span class="term-ps">novos@${OS.deviceName.toLowerCase()}:~$ </span>
+      <input class="term-input" id="term-input" type="text" autocomplete="off" spellcheck="false" placeholder="">
+    </div>
+  </div>`;
+}
+
+function initApp(id) {
+  if (id === 'terminal') {
+    const input = document.getElementById('term-input');
+    const history = [];
+    let histIdx = -1;
+    if (input) {
+      input.focus();
+      input.addEventListener('keydown', e => {
+        if (e.key === 'Enter') {
+          const cmd = input.value.trim();
+          if (cmd) { history.unshift(cmd); histIdx = -1; runTermCmd(cmd); input.value = ''; }
+        } else if (e.key === 'ArrowUp') {
+          histIdx = Math.min(histIdx+1, history.length-1);
+          input.value = history[histIdx] || '';
+        } else if (e.key === 'ArrowDown') {
+          histIdx = Math.max(histIdx-1, -1);
+          input.value = histIdx >= 0 ? history[histIdx] : '';
+        }
+      });
+    }
+  }
+  if (id === 'editor') initEditor();
+  if (id === 'browser') initBrowser();
+  if (id === 'taskman') initTaskManager();
+  if (id === 'settings') initSettings();
+  if (id === 'files') initFiles();
+}
+
+function runTermCmd(cmd) {
+  const out = document.getElementById('term-out');
+  const ps = document.querySelector('.term-ps');
+  const addLine = (txt, cls='') => {
+    const div = document.createElement('div');
+    div.className = 'line ' + cls;
+    div.textContent = txt;
+    out.appendChild(div);
+    out.scrollTop = out.scrollHeight;
+  };
+  // Echo prompt + command
+  const echoDiv = document.createElement('div');
+  echoDiv.className = 'line';
+  echoDiv.innerHTML = `<span style="color:#6c63ff">novos@${OS.deviceName.toLowerCase()}:~$</span> ${cmd}`;
+  out.appendChild(echoDiv);
+
+  const parts = cmd.split(' ');
+  const c = parts[0].toLowerCase();
+  const args = parts.slice(1);
+
+  const cmds = {
+    help: () => {
+      ['help      — Show this help','ls        — List files','pwd       — Current directory',
+       'echo      — Print text','date      — Show date/time','whoami    — Current user',
+       'clear     — Clear terminal','uname     — System info','uptime    — System uptime',
+       'ping      — Ping host','neofetch  — System info art','open      — Open application',
+       'mkdir     — Create directory','rm        — Remove file','cat       — View file content',
+       'history   — Command history','exit      — Close terminal']
+        .forEach(l => addLine(l, 'info'));
+    },
+    ls: () => {
+      const files = OS.fileSystem[OS.currentPath]?.children || [];
+      addLine(files.length ? files.join('   ') : '(empty directory)', 'success');
+    },
+    pwd: () => addLine('/home/' + OS.userName.toLowerCase().replace(' ','-') + '/' + OS.currentPath),
+    echo: () => addLine(args.join(' ')),
+    date: () => addLine(new Date().toString()),
+    whoami: () => addLine(OS.userName),
+    clear: () => { out.innerHTML = ''; },
+    uname: () => addLine('NovOS 1.0.0 LTS — Kernel NovKernel 5.15 — x86_64'),
+    uptime: () => { const u = Math.floor(performance.now()/1000); addLine(`up ${Math.floor(u/3600)}h ${Math.floor((u%3600)/60)}m ${u%60}s`); },
+    ping: () => {
+      const host = args[0] || 'novos.local';
+      [1,2,3,4].forEach((i,idx) => setTimeout(()=>addLine(`64 bytes from ${host}: seq=${i} time=${(Math.random()*20+5).toFixed(1)}ms`,'success'),idx*300));
+    },
+    neofetch: () => {
+      ['','  ███╗   ██╗ ██████╗ ██╗   ██╗ ██████╗ ███████╗','  ████╗  ██║██╔═══██╗██║   ██║██╔═══██╗██╔════╝',
+       '  ██╔██╗ ██║██║   ██║██║   ██║██║   ██║███████╗','  ██║╚██╗██║██║   ██║╚██╗ ██╔╝██║   ██║╚════██║',
+       '  ██║ ╚████║╚██████╔╝ ╚████╔╝ ╚██████╔╝███████║','  ╚═╝  ╚═══╝ ╚═════╝   ╚═══╝   ╚═════╝ ╚══════╝','',
+       `  OS: NovOS 1.0 LTS`,`  Host: ${OS.deviceName}`,`  User: ${OS.userName}`,
+       `  Kernel: NovKernel 5.15.0`,`  Shell: novsh 2.0`,`  DE: NovDesktop`,
+       `  WM: NovWM`,`  Theme: ${OS.darkMode?'NovDark':'NovLight'}`,`  Terminal: NovTerm`,'']
+        .forEach(l => addLine(l, l.includes('NovOS') || l.includes('██') ? 'prompt' : 'info'));
+    },
+    open: () => {
+      const app = args[0];
+      if (app) { openApp(app); addLine(`Opening ${app}…`, 'success'); } else addLine('Usage: open <app>', 'error');
+    },
+    mkdir: () => { if(args[0]){addLine(`Directory '${args[0]}' created`, 'success');}else addLine('Usage: mkdir <name>','error'); },
+    rm: () => { if(args[0]){addLine(`Removed '${args[0]}'`,'success');}else addLine('Usage: rm <file>','error'); },
+    cat: () => {
+      if (args[0] === 'notes.txt') addLine('This is a sample notes file from NovOS.', 'info');
+      else if (args[0]) addLine(`cat: ${args[0]}: No such file or directory`, 'error');
+      else addLine('Usage: cat <file>', 'error');
+    },
+    history: () => addLine('Command history not persistent in this session', 'info'),
+    exit: () => closeWindow('terminal'),
+  };
+
+  if (cmds[c]) cmds[c]();
+  else addLine(`bash: ${c}: command not found`, 'error');
+}
+
+// ═══════════════════════════════════════════
+// FILE EXPLORER
+// ═══════════════════════════════════════════
+function buildFileExplorer() {
+  return `<div class="fe-wrap">
+    <div class="fe-sidebar" id="fe-sidebar">
+      <div style="font-size:11px;color:var(--text3);padding:4px 8px;margin-bottom:4px;text-transform:uppercase;letter-spacing:0.5px;">Quick Access</div>
+      ${['Home','Documents','Downloads','Pictures','Music','Videos'].map(f=>`<div class="fe-sidebar-item" onclick="navigateTo('${f}')">${folderIcon(f)} ${f}</div>`).join('')}
+      <div style="font-size:11px;color:var(--text3);padding:4px 8px;margin:8px 0 4px;text-transform:uppercase;letter-spacing:0.5px;">This PC</div>
+      ${['C: Drive','D: Drive'].map(f=>`<div class="fe-sidebar-item" onclick="navigateTo('${f}')">💾 ${f}</div>`).join('')}
+    </div>
+    <div class="fe-main">
+      <div class="fe-toolbar">
+        <button class="fe-nav-btn" onclick="navigateTo('Home')" title="Home">🏠</button>
+        <button class="fe-nav-btn" title="Up">⬆</button>
+        <div class="fe-path" id="fe-path">/Home</div>
+        <button class="fe-nav-btn" title="Refresh" onclick="renderFeContent()">↻</button>
+        <button class="fe-nav-btn" title="New Folder" onclick="feNewFolder()">📁+</button>
+      </div>
+      <div class="fe-content" id="fe-content"></div>
+    </div>
+  </div>`;
+}
+
+function folderIcon(name) {
+  const icons = {Home:'🏠',Documents:'📄',Downloads:'📥',Pictures:'🖼️',Music:'🎵',Videos:'🎬',Desktop:'🖥️'};
+  return icons[name] || '📁';
+}
+
+function initFiles() {
+  renderFeContent();
+}
+
+function navigateTo(path) {
+  OS.currentPath = path;
+  renderFeContent();
+  document.querySelectorAll('.fe-sidebar-item').forEach(el => {
+    el.classList.toggle('active', el.textContent.trim() === path || el.textContent.trim().includes(path));
+  });
+}
+
+function renderFeContent() {
+  const el = document.getElementById('fe-content');
+  const pathEl = document.getElementById('fe-path');
+  if (!el) return;
+  const data = OS.fileSystem[OS.currentPath];
+  if (pathEl) pathEl.textContent = '/' + OS.currentPath;
+  if (!data) { el.innerHTML = '<div style="color:var(--text2);padding:20px;">Path not found</div>'; return; }
+  const items = data.children || [];
+  el.innerHTML = `<div class="fe-grid">${items.map(name => {
+    const isFile = name.includes('.');
+    const icon = isFile ? fileIcon(name) : '📁';
+    return `<div class="fe-item" ondblclick="${isFile?`feOpenFile('${name}')`:`navigateTo('${name}')`}">
+      <div class="fi-icon">${icon}</div><span>${name}</span></div>`;
+  }).join('')}</div>`;
+}
+
+function fileIcon(name) {
+  const ext = name.split('.').pop().toLowerCase();
+  const icons = {txt:'📄',md:'📄',docx:'📝',xlsx:'📊',pdf:'📋',jpg:'🖼️',png:'🖼️',mp3:'🎵',mp4:'🎬',exe:'⚙️',zip:'📦',mkv:'🎬',m3u:'🎵',lnk:'🔗'};
+  return icons[ext] || '📄';
+}
+
+function feNewFolder() {
+  const name = prompt('Folder name:');
+  if (name && name.trim()) {
+    OS.fileSystem[OS.currentPath].children.push(name.trim());
+    renderFeContent();
+    notify('Files', `Created folder "${name.trim()}"`);
+  }
+}
+
+function feOpenFile(name) {
+  notify('Files', `Opening ${name}…`);
+  if (name.endsWith('.txt') || name.endsWith('.md')) openApp('editor');
+}
+
+// ═══════════════════════════════════════════
+// EDITOR
+// ═══════════════════════════════════════════
+function buildEditor() {
+  return `<div class="editor-wrap">
+    <div class="editor-toolbar">
+      <button class="editor-tb-btn" onclick="editorNew()">New</button>
+      <button class="editor-tb-btn" onclick="editorSave()">Save</button>
+      <button class="editor-tb-btn" onclick="editorCopy()">Copy All</button>
+      <span style="flex:1;font-size:11px;color:var(--text2);padding-left:12px;" id="editor-filename">untitled.txt</span>
+      <button class="editor-tb-btn" onclick="toggleEditorTheme()">Theme</button>
+    </div>
+    <div class="editor-main">
+      <div class="editor-lines" id="editor-lines"></div>
+      <textarea class="editor-textarea" id="editor-ta" spellcheck="false" oninput="updateEditorLines();updateEditorStatus()">${escHtml(OS.editorContent)}</textarea>
+    </div>
+    <div class="editor-status">
+      <span id="editor-lines-count">Ln 1</span>
+      <span id="editor-col">Col 1</span>
+      <span id="editor-words">Words: 0</span>
+      <span style="margin-left:auto;">UTF-8</span>
+      <span>JavaScript</span>
+    </div>
+  </div>`;
+}
+
+function initEditor() {
+  updateEditorLines();
+  updateEditorStatus();
+  const ta = document.getElementById('editor-ta');
+  if (ta) {
+    ta.addEventListener('keydown', e => {
+      if (e.key === 'Tab') { e.preventDefault(); const s=ta.selectionStart; ta.value=ta.value.substring(0,s)+'  '+ta.value.substring(ta.selectionEnd); ta.selectionStart=ta.selectionEnd=s+2; updateEditorLines(); }
+    });
+    ta.addEventListener('click', updateEditorStatus);
+    ta.addEventListener('keyup', updateEditorStatus);
+  }
+}
+
+function updateEditorLines() {
+  const ta = document.getElementById('editor-ta');
+  const linesEl = document.getElementById('editor-lines');
+  if (!ta || !linesEl) return;
+  OS.editorContent = ta.value;
+  const count = ta.value.split('\n').length;
+  linesEl.innerHTML = Array.from({length:count},(_,i)=>`<div class="editor-line-num">${i+1}</div>`).join('');
+}
+
+function updateEditorStatus() {
+  const ta = document.getElementById('editor-ta');
+  if (!ta) return;
+  const text = ta.value;
+  const pos = ta.selectionStart;
+  const lines = text.substring(0, pos).split('\n');
+  const ln = lines.length;
+  const col = lines[lines.length-1].length + 1;
+  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  const lc = document.getElementById('editor-lines-count');
+  const cc = document.getElementById('editor-col');
+  const wc = document.getElementById('editor-words');
+  if (lc) lc.textContent = `Ln ${ln}`;
+  if (cc) cc.textContent = `Col ${col}`;
+  if (wc) wc.textContent = `Words: ${words}`;
+}
+
+function editorNew() { const ta=document.getElementById('editor-ta'); if(ta){ta.value='';OS.editorContent='';updateEditorLines();updateEditorStatus();} }
+function editorSave() { notify('Editor','File saved (simulation)'); }
+function editorCopy() { const ta=document.getElementById('editor-ta'); if(ta){navigator.clipboard?.writeText(ta.value).catch(()=>{}); notify('Editor','Copied to clipboard');} }
+function toggleEditorTheme() { const ta=document.getElementById('editor-ta'); if(ta){ta.style.background=ta.style.background?'':'rgba(255,255,255,0.03)';} }
+function escHtml(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// ═══════════════════════════════════════════
+// BROWSER
+// ═══════════════════════════════════════════
+function buildBrowser() {
+  return `<div class="browser-wrap">
+    <div class="browser-tab-bar" id="browser-tabs">
+      <div class="browser-tab active" id="tab-main">
+        <span id="tab-main-title">🏠 Home</span>
+        <div class="tab-close" onclick="event.stopPropagation()">✕</div>
+      </div>
+      <div style="width:28px;height:28px;border-radius:6px;background:var(--glass);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px;margin:auto 4px;" onclick="newBrowserTab()">+</div>
+    </div>
+    <div class="browser-toolbar">
+      <button class="browser-nav-btn" onclick="browserBack()">←</button>
+      <button class="browser-nav-btn" onclick="browserForward()">→</button>
+      <button class="browser-nav-btn" onclick="browserRefresh()">↻</button>
+      <input class="browser-url" id="browser-url" value="novos://home" onkeydown="if(event.key==='Enter')browserNavigate(this.value)">
+      <button class="browser-nav-btn" onclick="browserNavigate(document.getElementById('browser-url').value)">→</button>
+      <button class="browser-nav-btn" title="Bookmark">☆</button>
+    </div>
+    <div class="browser-content" id="browser-content" style="flex:1;overflow-y:auto;"></div>
+  </div>`;
+}
+
+function initBrowser() {
+  renderBrowserPage('novos://home');
+}
+
+function renderBrowserPage(url) {
+  const content = document.getElementById('browser-content');
+  const urlInput = document.getElementById('browser-url');
+  if (!content) return;
+  if (urlInput) urlInput.value = url;
+  OS.browserCurrent = url;
+
+  const pages = {
+    'novos://home': homePage,
+    'novos://search': searchPage,
+    'https://google.com': googlePage,
+    'https://github.com': githubPage,
+  };
+
+  let page = null;
+  for (const key of Object.keys(pages)) {
+    if (url.startsWith(key)) { page = pages[key](url); break; }
+  }
+  if (!page) {
+    if (url.startsWith('http')) page = externalPage(url);
+    else page = errorPage(url);
+  }
+  content.innerHTML = page;
+  const tab = document.getElementById('tab-main-title');
+  if (tab) tab.textContent = getPageTitle(url);
+}
+
+function homePage() {
+  return `<div style="min-height:100%;background:linear-gradient(135deg,#1a1a3e,#0f0f1e);display:flex;flex-direction:column;align-items:center;padding:60px 20px;font-family:sans-serif;">
+    <div style="font-size:48px;color:#6c63ff;font-weight:300;margin-bottom:8px;">NovBrowser</div>
+    <div style="color:#9090a8;font-size:14px;margin-bottom:40px;">Your private gateway to the web</div>
+    <div style="display:flex;align-items:center;gap:10px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);border-radius:30px;padding:12px 20px;width:100%;max-width:500px;margin-bottom:40px;">
+      <span style="font-size:18px;">🔍</span>
+      <input style="flex:1;background:none;border:none;outline:none;color:#fff;font-size:16px;" placeholder="Search or type URL…" onkeydown="if(event.key==='Enter')browserNavigate(this.value)">
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;max-width:500px;width:100%;">
+      ${[['🌐','Google','https://google.com'],['📦','GitHub','https://github.com'],['📰','News','novos://news'],['🛒','Store','novos://store']]
+        .map(([i,n,u])=>`<div onclick="browserNavigate('${u}')" style="background:rgba(255,255,255,0.07);border-radius:14px;padding:16px;text-align:center;cursor:pointer;transition:all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.12)'" onmouseout="this.style.background='rgba(255,255,255,0.07)'">
+          <div style="font-size:28px;margin-bottom:6px;">${i}</div>
+          <div style="font-size:12px;color:#c0c0d0;">${n}</div></div>`).join('')}
+    </div>
+  </div>`;
+}
+
+function googlePage() {
+  return `<div style="min-height:100%;background:#fff;display:flex;flex-direction:column;align-items:center;padding:80px 20px;font-family:sans-serif;">
+    <div style="font-size:64px;font-weight:700;margin-bottom:24px;"><span style="color:#4285f4">G</span><span style="color:#ea4335">o</span><span style="color:#fbbc05">o</span><span style="color:#4285f4">g</span><span style="color:#34a853">l</span><span style="color:#ea4335">e</span></div>
+    <div style="display:flex;align-items:center;border:1px solid #dfe1e5;border-radius:24px;padding:10px 20px;width:100%;max-width:500px;gap:12px;box-shadow:0 1px 6px rgba(0,0,0,0.1);">
+      <span>🔍</span>
+      <input style="flex:1;border:none;outline:none;font-size:16px;" placeholder="Search Google…" onkeydown="if(event.key==='Enter')browserNavigate('https://google.com/search?q='+this.value)">
+    </div>
+    <div style="margin-top:20px;color:#555;font-size:13px;">This is a simulated browser — Google search isn't real here</div>
+  </div>`;
+}
+
+function githubPage() {
+  return `<div style="min-height:100%;background:#0d1117;display:flex;flex-direction:column;align-items:center;padding:80px 20px;font-family:sans-serif;">
+    <div style="font-size:48px;margin-bottom:16px;">🐙</div>
+    <div style="font-size:32px;color:#fff;font-weight:700;margin-bottom:8px;">GitHub</div>
+    <div style="color:#8b949e;font-size:15px;margin-bottom:32px;">Where the world builds software</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:500px;width:100%;">
+      ${['📦 Repositories','⭐ Stars','🍴 Forks','🔀 Pull Requests'].map(t=>`<div style="background:#161b22;border:1px solid #30363d;border-radius:8px;padding:16px;color:#c9d1d9;font-size:13px;">${t}</div>`).join('')}
+    </div>
+    <div style="margin-top:20px;color:#8b949e;font-size:13px;">Simulated GitHub — not real browsing</div>
+  </div>`;
+}
+
+function externalPage(url) {
+  return `<div style="min-height:100%;background:#f8f9fa;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:sans-serif;gap:12px;">
+    <div style="font-size:48px;">🌐</div>
+    <div style="font-size:18px;color:#333;">Navigating to external site…</div>
+    <div style="font-size:13px;color:#666;">${url}</div>
+    <div style="font-size:12px;color:#999;max-width:400px;text-align:center;margin-top:8px;">NovBrowser is a simulation. Real external content cannot be loaded in this environment.</div>
+  </div>`;
+}
+
+function errorPage(url) {
+  return `<div style="min-height:100%;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:sans-serif;gap:12px;">
+    <div style="font-size:48px;">❌</div>
+    <div style="font-size:18px;color:#333;">Page Not Found</div>
+    <div style="font-size:13px;color:#666;">${url}</div>
+  </div>`;
+}
+
+function searchPage(url) {
+  const q = url.split('q=')[1] || '';
+  return `<div style="min-height:100%;background:#fff;padding:20px;font-family:sans-serif;">
+    <div style="font-size:20px;color:#333;margin-bottom:16px;">Search results for: <strong>${q}</strong></div>
+    ${['NovOS Documentation','NovOS Community Forum','NovOS GitHub'].map((r,i)=>`
+      <div style="border-bottom:1px solid #eee;padding:16px 0;">
+        <div style="color:#1a0dab;font-size:17px;cursor:pointer;">${r}</div>
+        <div style="color:#006621;font-size:12px;">novos.local/${r.toLowerCase().replace(/\s/g,'-')}</div>
+        <div style="color:#545454;font-size:13px;margin-top:4px;">Find information about ${q} in ${r}…</div>
+      </div>`).join('')}
+  </div>`;
+}
+
+function getPageTitle(url) {
+  if (url === 'novos://home') return '🏠 Home';
+  if (url.startsWith('https://google.com')) return '🔍 Google';
+  if (url.startsWith('https://github.com')) return '🐙 GitHub';
+  return '🌐 ' + url.substring(0,20);
+}
+
+function browserNavigate(url) {
+  if (!url) return;
+  if (!url.startsWith('http') && !url.startsWith('novos://')) {
+    url = 'novos://search?q=' + encodeURIComponent(url);
+  }
+  OS.browserHistory.push(OS.browserCurrent);
+  renderBrowserPage(url);
+}
+
+function browserBack() {
+  if (OS.browserHistory.length > 0) renderBrowserPage(OS.browserHistory.pop());
+}
+function browserForward() { notify('Browser','No forward history'); }
+function browserRefresh() { renderBrowserPage(OS.browserCurrent); }
+function newBrowserTab() { notify('Browser','New tab (simulated)'); }
+
+// ═══════════════════════════════════════════
+// SETTINGS
+// ═══════════════════════════════════════════
+function buildSettings() {
+  const sections = ['System','Personalization','Display','Network','Security','Language','Taskbar','About'];
+  return `<div class="settings-wrap">
+    <div class="settings-nav" id="settings-nav">
+      ${sections.map((s,i)=>
+        `<div class="settings-nav-item ${i===0?'active':''}" onclick="showSettingsSection('${s}',this)">${settingsNavIcon(s)} ${s}</div>`
+      ).join('')}
+    </div>
+    <div class="settings-content" id="settings-content"></div>
+  </div>`;
+}
+
+function settingsNavIcon(s) {
+  const icons = {System:'⚙️',Personalization:'🎨',Display:'🖥️',Network:'📶',Security:'🔒',Language:'🌍',Taskbar:'📌',About:'ℹ️'};
+  return icons[s]||'⚙️';
+}
+
+function initSettings() { showSettingsSection('System'); }
+
+function showSettingsSection(section, el) {
+  if (el) {
+    document.querySelectorAll('.settings-nav-item').forEach(i=>i.classList.remove('active'));
+    el.classList.add('active');
+  }
+  const content = document.getElementById('settings-content');
+  if (!content) return;
+  content.innerHTML = settingsSectionContent(section);
+}
+
+function settingsSectionContent(section) {
+  switch(section) {
+    case 'System': return `
+      <div class="settings-title">System</div>
+      <div class="settings-section">
+        <div class="settings-group-title">Device</div>
+        <div class="settings-card">
+          <div class="settings-row">
+            <div><div class="settings-row-label">Device Name</div><div class="settings-row-sub">Used on the network</div></div>
+            <input class="settings-input" value="${OS.deviceName}" onchange="OS.deviceName=this.value;notify('Settings','Device name updated')">
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-row-label">Username</div><div class="settings-row-sub">Your account name</div></div>
+            <input class="settings-input" value="${OS.userName}" onchange="OS.userName=this.value;buildStartMenu();notify('Settings','Username updated')">
+          </div>
+        </div>
+        <div class="settings-group-title" style="margin-top:16px;">Appearance</div>
+        <div class="settings-card">
+          <div class="settings-row">
+            <div><div class="settings-row-label">Dark Mode</div><div class="settings-row-sub">Toggle system theme</div></div>
+            <div class="toggle ${OS.darkMode?'on':''}" onclick="toggleDarkMode(this)" id="dark-toggle"></div>
+          </div>
+        </div>
+        <div class="settings-group-title" style="margin-top:16px;">System Info</div>
+        <div class="settings-card">
+          <div class="settings-row"><div class="settings-row-label">OS</div><div style="color:var(--text2);font-size:13px;">NovOS 1.0 LTS</div></div>
+          <div class="settings-row"><div class="settings-row-label">Kernel</div><div style="color:var(--text2);font-size:13px;">NovKernel 5.15.0</div></div>
+          <div class="settings-row"><div class="settings-row-label">Architecture</div><div style="color:var(--text2);font-size:13px;">x86_64</div></div>
+          <div class="settings-row"><div class="settings-row-label">RAM</div><div style="color:var(--text2);font-size:13px;">16 GB DDR5</div></div>
+          <div class="settings-row"><div class="settings-row-label">CPU</div><div style="color:var(--text2);font-size:13px;">NovCore i9-13900K</div></div>
+        </div>
+      </div>`;
+    case 'Personalization': return `
+      <div class="settings-title">Personalization</div>
+      <div class="settings-section">
+        <div class="settings-group-title">Wallpaper</div>
+        <div class="wallpaper-grid">
+          ${WALLPAPERS.map((w,i)=>`<div class="wp-option ${OS.wallpaper===i?'selected':''}" style="background:${w}" onclick="setWallpaper(${i},this)"></div>`).join('')}
+        </div>
+        <div class="settings-group-title" style="margin-top:20px;">Accent Color</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;">
+          ${['#6C63FF','#FF5722','#4CAF50','#2196F3','#FF9800','#E91E63','#00BCD4','#9C27B0'].map(c=>
+            `<div onclick="setAccent('${c}')" style="width:32px;height:32px;border-radius:50%;background:${c};cursor:pointer;border:3px solid ${c===getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()?'#fff':'transparent'};transition:all 0.2s;" title="${c}"></div>`
+          ).join('')}
+        </div>
+        <div class="settings-group-title" style="margin-top:20px;">Dark Mode</div>
+        <div class="settings-card">
+          <div class="settings-row">
+            <div><div class="settings-row-label">Dark Theme</div><div class="settings-row-sub">Use dark colors across the system</div></div>
+            <div class="toggle ${OS.darkMode?'on':''}" onclick="toggleDarkMode(this)"></div>
+          </div>
+        </div>
+      </div>`;
+    case 'Display': return `
+      <div class="settings-title">Display</div>
+      <div class="settings-section">
+        <div class="settings-card">
+          <div class="settings-row">
+            <div><div class="settings-row-label">Resolution</div><div class="settings-row-sub">Screen resolution</div></div>
+            <select class="settings-select"><option>1920×1080</option><option>2560×1440</option><option>3840×2160</option></select>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-row-label">Refresh Rate</div><div class="settings-row-sub">Display refresh</div></div>
+            <select class="settings-select"><option>60 Hz</option><option>120 Hz</option><option>144 Hz</option></select>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-row-label">Night Light</div><div class="settings-row-sub">Reduce blue light at night</div></div>
+            <div class="toggle" onclick="this.classList.toggle('on')"></div>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-row-label">Brightness</div><div class="settings-row-sub">100%</div></div>
+            <input type="range" min="10" max="100" value="100" style="width:120px;">
+          </div>
+        </div>
+      </div>`;
+    case 'Network': return `
+      <div class="settings-title">Network & Internet</div>
+      <div class="settings-section">
+        <div class="settings-card">
+          <div class="settings-row">
+            <div><div class="settings-row-label">Wi-Fi</div><div class="settings-row-sub" id="wifi-status">${OS.wifi?'Connected — NovOS-Network':'Disconnected'}</div></div>
+            <div class="toggle ${OS.wifi?'on':''}" onclick="toggleWifiSetting(this)"></div>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-row-label">Network Name</div><div class="settings-row-sub">SSID</div></div>
+            <div style="color:var(--text2);font-size:13px;">NovOS-Network</div>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-row-label">IP Address</div><div class="settings-row-sub">Local</div></div>
+            <div style="color:var(--text2);font-size:13px;">192.168.1.${Math.floor(Math.random()*200+10)}</div>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-row-label">Bluetooth</div><div class="settings-row-sub">Pair devices</div></div>
+            <div class="toggle" onclick="this.classList.toggle('on')"></div>
+          </div>
+        </div>
+      </div>`;
+    case 'Security': return `
+      <div class="settings-title">Security</div>
+      <div class="settings-section">
+        <div class="settings-card">
+          <div class="settings-row">
+            <div><div class="settings-row-label">Password Lock</div><div class="settings-row-sub">Require password on lock screen</div></div>
+            <div class="toggle ${OS.passwordEnabled?'on':''}" onclick="togglePasswordLock(this)"></div>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-row-label">Set Password</div><div class="settings-row-sub">Change lock screen password</div></div>
+            <div style="display:flex;gap:6px;">
+              <input class="settings-input" type="password" placeholder="New password" id="new-pw-input" style="width:140px;">
+              <button onclick="setNewPassword()" style="background:var(--accent);border:none;color:#fff;padding:6px 12px;border-radius:7px;cursor:pointer;font-size:12px;">Set</button>
+            </div>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-row-label">Firewall</div><div class="settings-row-sub">NovFirewall active</div></div>
+            <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+          </div>
+        </div>
+      </div>`;
+    case 'Language': return `
+      <div class="settings-title">Language & Region</div>
+      <div class="settings-section">
+        <div class="settings-card">
+          <div class="settings-row">
+            <div><div class="settings-row-label">Display Language</div></div>
+            <select class="settings-select" onchange="OS.language=this.value;notify('Settings','Language changed to '+this.options[this.selectedIndex].text)">
+              <option value="en" ${OS.language==='en'?'selected':''}>English (US)</option>
+              <option value="es">Español</option>
+              <option value="fr">Français</option>
+              <option value="de">Deutsch</option>
+              <option value="ar">العربية</option>
+              <option value="zh">中文</option>
+              <option value="ja">日本語</option>
+            </select>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-row-label">Time Zone</div></div>
+            <select class="settings-select">
+              <option>UTC+0</option><option>UTC+1</option><option>UTC+2</option><option>UTC+3</option>
+              <option>UTC-5</option><option>UTC-8</option>
+            </select>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-row-label">Date Format</div></div>
+            <select class="settings-select"><option>MM/DD/YYYY</option><option>DD/MM/YYYY</option><option>YYYY-MM-DD</option></select>
+          </div>
+        </div>
+      </div>`;
+    case 'Taskbar': return `
+      <div class="settings-title">Taskbar</div>
+      <div class="settings-section">
+        <div class="settings-card">
+          <div class="settings-row">
+            <div><div class="settings-row-label">App Icons Position</div></div>
+            <select class="settings-select" onchange="setTaskbarPosition(this.value)">
+              <option value="center" ${OS.taskbarPosition==='center'?'selected':''}>Center</option>
+              <option value="left" ${OS.taskbarPosition==='left'?'selected':''}>Left</option>
+            </select>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-row-label">Show Clock</div></div>
+            <div class="toggle on" onclick="this.classList.toggle('on');document.getElementById('clock').style.display=this.classList.contains('on')?'':'none'"></div>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-row-label">Taskbar Blur</div><div class="settings-row-sub">Glassmorphism effect</div></div>
+            <div class="toggle on" onclick="this.classList.toggle('on');document.getElementById('taskbar').style.backdropFilter=this.classList.contains('on')?'blur(30px)':''"></div>
+          </div>
+          <div class="settings-row">
+            <div><div class="settings-row-label">Auto-hide Taskbar</div></div>
+            <div class="toggle" onclick="toggleAutoHide(this)"></div>
+          </div>
+        </div>
+      </div>`;
+    case 'About': return `
+      <div class="settings-title">About NovOS</div>
+      <div style="text-align:center;padding:30px 0;">
+        <div style="font-size:56px;margin-bottom:12px;">🖥️</div>
+        <div style="font-size:28px;font-weight:700;color:var(--text);">NovOS</div>
+        <div style="font-size:14px;color:var(--text2);margin:6px 0;">Version 1.0.0 LTS</div>
+        <div style="font-size:12px;color:var(--text3);">Build 20240101.1</div>
+        <div style="margin-top:24px;padding:16px;background:var(--glass);border-radius:12px;border:1px solid var(--border);text-align:left;">
+          ${[['OS','NovOS 1.0 LTS'],['Device',OS.deviceName],['Processor','NovCore i9-13900K'],['RAM','16 GB DDR5'],['Storage','512 GB NVMe SSD'],['GPU','NovGPU RTX-Nova 8GB'],['Build','NovOS Kernel 5.15.0']].map(([k,v])=>
+            `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px;"><span style="color:var(--text2);">${k}</span><span>${v}</span></div>`
+          ).join('')}
+        </div>
+      </div>`;
+    default: return `<div class="settings-title">${section}</div><div style="color:var(--text2);font-size:14px;">Coming soon…</div>`;
+  }
+}
+
+function toggleDarkMode(el) {
+  el.classList.toggle('on');
+  OS.darkMode = el.classList.contains('on');
+  document.body.classList.toggle('light-mode', !OS.darkMode);
+  notify('Settings', OS.darkMode ? 'Dark mode enabled' : 'Light mode enabled');
+}
+
+function setWallpaper(i, el) {
+  OS.wallpaper = i;
+  document.getElementById('desktop').style.background = WALLPAPERS[i];
+  document.querySelectorAll('.wp-option').forEach((o,idx)=>o.classList.toggle('selected',idx===i));
+}
+
+function setAccent(color) {
+  document.documentElement.style.setProperty('--accent', color);
+  notify('Settings', 'Accent color updated');
+}
+
+function setNewPassword() {
+  const pw = document.getElementById('new-pw-input')?.value;
+  if (pw && pw.length >= 1) { OS.password = pw; notify('Security', 'Password updated'); }
+  else notify('Security', 'Password too short');
+}
+
+function togglePasswordLock(el) {
+  el.classList.toggle('on');
+  OS.passwordEnabled = el.classList.contains('on');
+  notify('Security', OS.passwordEnabled ? 'Password lock enabled' : 'Password lock disabled');
+}
+
+function toggleWifiSetting(el) {
+  el.classList.toggle('on');
+  OS.wifi = el.classList.contains('on');
+  const status = document.getElementById('wifi-status');
+  if (status) status.textContent = OS.wifi ? 'Connected — NovOS-Network' : 'Disconnected';
+  notify('Network', OS.wifi ? 'Wi-Fi connected' : 'Wi-Fi disconnected');
+}
+
+function setTaskbarPosition(pos) {
+  OS.taskbarPosition = pos;
+  const center = document.getElementById('taskbar-center');
+  if (pos === 'left') { center.style.justifyContent = 'flex-start'; center.style.flex = '0'; center.style.padding = '0 10px'; }
+  else { center.style.justifyContent = 'center'; center.style.flex = '1'; center.style.padding = ''; }
+  notify('Taskbar', `Icons moved to ${pos}`);
+}
+
+function toggleAutoHide(el) {
+  el.classList.toggle('on');
+  const tb = document.getElementById('taskbar');
+  if (el.classList.contains('on')) {
+    tb.style.transition = 'transform 0.3s';
+    document.addEventListener('mousemove', e => { tb.style.transform = e.clientY > window.innerHeight - 80 ? '' : 'translateY(100%)'; });
+  } else {
+    tb.style.transform = '';
+  }
+}
+
+// ═══════════════════════════════════════════
+// TASK MANAGER
+// ═══════════════════════════════════════════
+function buildTaskManager() {
+  return `<div class="tm-wrap">
+    <div class="tm-tabs">
+      <div class="tm-tab active" onclick="showTmTab('processes',this)">Processes</div>
+      <div class="tm-tab" onclick="showTmTab('performance',this)">Performance</div>
+      <div class="tm-tab" onclick="showTmTab('startup',this)">Startup</div>
+    </div>
+    <div class="tm-content" id="tm-content"></div>
+  </div>`;
+}
+
+function initTaskManager() {
+  showTmTab('processes');
+  OS.tmInterval = setInterval(updateTmData, 2000);
+}
+
+function showTmTab(tab, el) {
+  if (el) {
+    document.querySelectorAll('.tm-tab').forEach(t=>t.classList.remove('active'));
+    el.classList.add('active');
+  }
+  const content = document.getElementById('tm-content');
+  if (!content) return;
+  if (tab === 'processes') renderTmProcesses(content);
+  else if (tab === 'performance') renderTmPerformance(content);
+  else if (tab === 'startup') renderTmStartup(content);
+}
+
+function getRunningProcesses() {
+  const base = [{name:'NovOS System',cpu:Math.random()*5|0,ram:Math.random()*200+100|0,status:'Running'},
+    {name:'NovDesktop',cpu:Math.random()*3|0,ram:Math.random()*150+80|0,status:'Running'},
+    {name:'NovTaskbar',cpu:0,ram:42,status:'Running'}];
+  Object.keys(OS.windows).forEach(id => {
+    const app = APPS.find(a=>a.id===id);
+    if (app) base.push({name:app.name,cpu:Math.random()*15|0,ram:Math.random()*300+50|0,status:'Running'});
+  });
+  return base;
+}
+
+function renderTmProcesses(el) {
+  const procs = getRunningProcesses();
+  el.innerHTML = `<table class="tm-table">
+    <thead><tr><th>Name</th><th>CPU</th><th>Memory</th><th>Status</th><th>Action</th></tr></thead>
+    <tbody>${procs.map((p,i)=>`<tr>
+      <td>${p.name}</td>
+      <td><div style="display:flex;align-items:center;gap:6px;"><div class="tm-bar" style="width:60px;"><div class="tm-bar-fill" style="width:${p.cpu*5}%;background:${p.cpu>50?'#ff5f57':'#6c63ff'}"></div></div>${p.cpu}%</div></td>
+      <td>${p.ram} MB</td>
+      <td><span style="color:#28c840;font-size:12px;">${p.status}</span></td>
+      <td>${i>2?`<button class="tm-end-btn" onclick="endProcess('${p.name}')">End</button>`:'—'}</td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+}
+
+function renderTmPerformance(el) {
+  const cpu = Math.random()*40+10|0;
+  const ram = Math.random()*30+40|0;
+  const disk = Math.random()*20+5|0;
+  OS.perfHistory.cpu.push(cpu); if(OS.perfHistory.cpu.length>20) OS.perfHistory.cpu.shift();
+  OS.perfHistory.ram.push(ram); if(OS.perfHistory.ram.length>20) OS.perfHistory.ram.shift();
+  el.innerHTML = `<div class="perf-grid">
+    <div class="perf-card">
+      <h4>CPU — NovCore i9</h4>
+      <div class="perf-big">${cpu}%</div>
+      <div class="perf-sub">16 cores / 32 threads @ 5.8 GHz</div>
+      <div class="perf-chart">${miniChart(OS.perfHistory.cpu,'#6c63ff')}</div>
+    </div>
+    <div class="perf-card">
+      <h4>RAM</h4>
+      <div class="perf-big">${(ram*0.16).toFixed(1)} GB</div>
+      <div class="perf-sub">${ram}% of 16 GB used</div>
+      <div class="perf-chart">${miniChart(OS.perfHistory.ram,'#28c840')}</div>
+    </div>
+    <div class="perf-card">
+      <h4>Disk — NVMe SSD</h4>
+      <div class="perf-big">${disk}%</div>
+      <div class="perf-sub">Active time: ${disk}% — 512 GB total</div>
+    </div>
+    <div class="perf-card">
+      <h4>Network</h4>
+      <div class="perf-big">${OS.wifi?'Online':'Offline'}</div>
+      <div class="perf-sub">NovOS-Network — 1 Gbps</div>
+    </div>
+  </div>`;
+}
+
+function miniChart(data, color) {
+  if (!data.length) return '';
+  const max = 100;
+  const w = 200, h = 60;
+  const pts = data.map((v,i)=>`${(i/(data.length-1))*w},${h-(v/max)*h}`).join(' ');
+  return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:60px;"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2"/></svg>`;
+}
+
+function renderTmStartup(el) {
+  const items = [{name:'NovDesktop',impact:'Low',status:'Enabled'},{name:'NovUpdater',impact:'Medium',status:'Enabled'},{name:'NovAntivirus',impact:'High',status:'Enabled'}];
+  el.innerHTML = `<table class="tm-table">
+    <thead><tr><th>Name</th><th>Startup Impact</th><th>Status</th><th>Action</th></tr></thead>
+    <tbody>${items.map(p=>`<tr>
+      <td>${p.name}</td>
+      <td><span style="color:${p.impact==='High'?'#ff5f57':p.impact==='Medium'?'#febc2e':'#28c840'}">${p.impact}</span></td>
+      <td>${p.status}</td>
+      <td><button class="tm-end-btn" onclick="notify('Task Manager','Toggled startup item')">Toggle</button></td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+}
+
+function updateTmData() {
+  const content = document.getElementById('tm-content');
+  if (!content) return;
+  const activeTab = document.querySelector('.tm-tab.active');
+  if (activeTab?.textContent === 'Processes') renderTmProcesses(content);
+  else if (activeTab?.textContent === 'Performance') renderTmPerformance(content);
+}
+
+function endProcess(name) {
+  const id = APPS.find(a=>a.name===name)?.id;
+  if (id) { closeWindow(id); notify('Task Manager',`Ended process: ${name}`); }
+}
+
+// ═══════════════════════════════════════════
+// APP STORE
+// ═══════════════════════════════════════════
+function buildAppStore() {
+  return `<div class="store-wrap">
+    <div class="store-banner">
+      <h2>🛒 NovStore</h2>
+      <p>Discover and install apps for NovOS</p>
+    </div>
+    <div class="store-section">
+      <h3>Featured Apps</h3>
+      <div class="store-apps">
+        ${STORE_APPS.map(app=>`
+          <div class="store-app-card">
+            <div class="app-icon">${app.icon}</div>
+            <h4>${app.name}</h4>
+            <div class="cat">${app.cat}</div>
+            <div class="rating">${app.rating}</div>
+            <button class="install-btn ${OS.installedApps.has(app.id)?'installed':''}" id="install-btn-${app.id}" onclick="installApp('${app.id}','${app.name}',this)">
+              ${OS.installedApps.has(app.id)?'✓ Installed':'↓ Get'}
+            </button>
+          </div>`).join('')}
+      </div>
+    </div>
+  </div>`;
+}
+
+function installApp(id, name, btn) {
+  if (OS.installedApps.has(id)) { notify('Store', `${name} is already installed`); return; }
+  btn.textContent = '⏳ Installing…';
+  btn.disabled = true;
+  btn.style.opacity = '0.7';
+  setTimeout(() => {
+    OS.installedApps.add(id);
+    btn.textContent = '✓ Installed';
+    btn.classList.add('installed');
+    btn.disabled = false;
+    btn.style.opacity = '1';
+    notify('App Store', `${name} installed successfully! 🎉`);
+  }, 2000);
+}
+
+// ═══════════════════════════════════════════
+// RECYCLE BIN
+// ═══════════════════════════════════════════
+function buildRecycleBin() {
+  return `<div class="rb-wrap">
+    <div class="rb-toolbar">
+      <button class="rb-btn danger" onclick="emptyRecycleBin()">🗑️ Empty Recycle Bin</button>
+      <button class="rb-btn" onclick="restoreAll()">↩ Restore All</button>
+    </div>
+    <div class="rb-content" id="rb-content"></div>
+  </div>`;
+}
+
+function initApp_recycle() { renderRecycleBin(); }
+
+function renderRecycleBin() {
+  const el = document.getElementById('rb-content');
+  if (!el) return;
+  if (OS.recycleItems.length === 0) {
+    el.innerHTML = `<div class="rb-empty"><div class="big-icon">🗑️</div><div>Recycle Bin is empty</div></div>`;
+    document.getElementById('rb-desk-icon').textContent = '🗑️';
+    return;
+  }
+  el.innerHTML = `<table class="tm-table" style="width:100%;">
+    <thead><tr><th>Name</th><th>Date Deleted</th><th>Size</th><th>Action</th></tr></thead>
+    <tbody>${OS.recycleItems.map(item=>`<tr>
+      <td>📄 ${item}</td>
+      <td style="color:var(--text2);">Today</td>
+      <td style="color:var(--text2);">${(Math.random()*900+100).toFixed(0)} KB</td>
+      <td><button class="rb-btn" style="padding:3px 10px;font-size:12px;" onclick="restoreItem('${item}')">Restore</button></td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+}
+
+function emptyRecycleBin() {
+  OS.recycleItems = [];
+  renderRecycleBin();
+  notify('Recycle Bin', 'Recycle Bin emptied');
+}
+
+function restoreAll() {
+  OS.recycleItems = [];
+  renderRecycleBin();
+  notify('Recycle Bin', 'All items restored');
+}
+
+function restoreItem(name) {
+  OS.recycleItems = OS.recycleItems.filter(i=>i!==name);
+  renderRecycleBin();
+  notify('Recycle Bin', `Restored: ${name}`);
+}
+
+// ═══════════════════════════════════════════
+// CONTEXT MENU
+// ═══════════════════════════════════════════
+function showDesktopCtx(e) {
+  e.preventDefault();
+  const menu = document.getElementById('ctx-menu');
+  const items = [
+    {label:'📁 Open Files',action:"openApp('files')"},
+    {label:'💻 Open Terminal',action:"openApp('terminal')"},
+    {label:'🌐 Open Browser',action:"openApp('browser')"},
+    {sep:true},
+    {label:'🎨 Personalize',action:"openApp('settings')"},
+    {label:'🔄 Refresh Desktop',action:'notify("Desktop","Refreshed")'},
+    {sep:true},
+    {label:'⚙️ Display Settings',action:"openApp('settings')"},
+    {label:'📊 Task Manager',action:"openApp('taskman')"},
+  ];
+  menu.innerHTML = items.map(i=>i.sep?`<div class="ctx-sep"></div>`:`<div class="ctx-item" onclick="${i.action};document.getElementById('ctx-menu').style.display='none'">${i.label}</div>`).join('');
+  let x = e.clientX, y = e.clientY;
+  if (x + 200 > window.innerWidth) x = window.innerWidth - 210;
+  if (y + items.length*36 > window.innerHeight) y = window.innerHeight - items.length*36;
+  menu.style.left = x+'px'; menu.style.top = y+'px'; menu.style.display = 'block';
+  document.addEventListener('click', ()=>{menu.style.display='none';},{once:true});
+}
+
+// ═══════════════════════════════════════════
+// NOTIFICATIONS
+// ═══════════════════════════════════════════
+function notify(title, body) {
+  const container = document.getElementById('notifications');
+  const notif = document.createElement('div');
+  notif.className = 'notif';
+  notif.innerHTML = `<div class="notif-title">${title}</div><div class="notif-body">${body}</div>`;
+  container.appendChild(notif);
+  setTimeout(() => {
+    notif.style.transition = 'all 0.3s';
+    notif.style.opacity = '0';
+    notif.style.transform = 'translateX(120%)';
+    setTimeout(()=>notif.remove(), 300);
+  }, 3500);
+}
+
+// ═══════════════════════════════════════════
+// RUN DIALOG
+// ═══════════════════════════════════════════
+function showRun() {
+  document.getElementById('run-dialog').classList.add('open');
+  document.getElementById('run-input').focus();
+}
+function closeRun() { document.getElementById('run-dialog').classList.remove('open'); document.getElementById('run-input').value=''; }
+function runCommand() {
+  const cmd = document.getElementById('run-input').value.trim().toLowerCase();
+  const map = {terminal:'terminal',files:'files','file explorer':'files',browser:'browser',editor:'editor',notepad:'editor',settings:'settings','task manager':'taskman',taskmanager:'taskman',store:'store','app store':'store',recycle:'recycle','recycle bin':'recycle'};
+  if (map[cmd]) { openApp(map[cmd]); closeRun(); }
+  else if (cmd === 'shutdown') shutdownOS('shutdown');
+  else if (cmd === 'restart') shutdownOS('restart');
+  else if (cmd === 'lock') { lockScreen(); closeRun(); }
+  else notify('Run', `Unknown command: ${cmd}`);
+  closeRun();
+}
+
+// ═══════════════════════════════════════════
+// SYSTEM CONTROLS
+// ═══════════════════════════════════════════
+function toggleWifi() {
+  OS.wifi = !OS.wifi;
+  document.getElementById('wifi-btn').textContent = OS.wifi ? '📶' : '📵';
+  notify('Network', OS.wifi ? 'Wi-Fi connected' : 'Wi-Fi disconnected');
+}
+
+function toggleVolume() {
+  OS.volume = OS.volume > 0 ? 0 : 80;
+  document.getElementById('vol-btn').textContent = OS.volume > 0 ? '🔊' : '🔇';
+  notify('Audio', OS.volume > 0 ? 'Volume on' : 'Muted');
+}
+
+function showCalendar() {
+  notify('Clock', new Date().toLocaleString());
+}
+
+function shutdownOS(type) {
+  closeAllMenus();
+  const screen = document.getElementById('shutdown-screen');
+  const text = document.getElementById('shutdown-text');
+  const sub = document.getElementById('shutdown-sub');
+  text.textContent = type === 'restart' ? 'Restarting…' : 'Shutting down…';
+  sub.textContent = 'Please wait';
+  screen.classList.add('show');
+  setTimeout(()=>{ screen.classList.add('visible'); },50);
+  if (type === 'restart') {
+    setTimeout(()=>{
+      screen.classList.remove('visible');
+      setTimeout(()=>{ screen.classList.remove('show'); boot(); },800);
+    },3000);
+  }
+}
+
+// ═══════════════════════════════════════════
+// KEYBOARD SHORTCUTS
+// ═══════════════════════════════════════════
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey && e.key === 'Escape') toggleStartMenu();
+  if (e.altKey && e.key === 'r') showRun();
+  if (e.ctrlKey && e.altKey && e.key === 't') openApp('terminal');
+  if (e.ctrlKey && e.altKey && e.key === 'Delete') openApp('taskman');
+  if (e.key === 'Escape') closeAllMenus();
+  if (e.key === 'Enter' && document.getElementById('lock').style.opacity !== '0' && !document.getElementById('lock').classList.contains('hidden')) tryUnlock();
+});
+
+// ═══════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════
+window.addEventListener('load', () => boot());
+</script>
+</body>
+</html>
